@@ -1615,7 +1615,7 @@ Devuelve ÚNICAMENTE un array JSON válido de 3 strings, sin markdown.`;
       const { event = "odoo.event", uid, membership, verificationStatus, invoiceRef } =
         req.body || {};
 
-      const allowedMemberships = ["Basic", "Premium", "Enterprise", "Pro Industria", "Corporativo"];
+      const allowedMemberships = ["Basic", "Autonomo", "Premium", "Enterprise", "Pro Industria", "Corporativo"];
       if (uid && membership && allowedMemberships.includes(String(membership))) {
         try {
           const { updateUserMembership } = await import("../db/users.ts");
@@ -1699,6 +1699,20 @@ Devuelve ÚNICAMENTE un array JSON válido de 3 strings, sin markdown.`;
   registerWorkerAndWebhookRoutes(app);
   registerBillingAndKybRoutes(app, recordAutomationEvent);
   registerDirectoryControlRoutes(app);
+
+  app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err?.message === "Not allowed by CORS") {
+      return res.status(403).json({ error: "Origin not allowed by CORS" });
+    }
+    if (err?.type === "entity.too.large") {
+      return res.status(413).json({ error: "Payload too large" });
+    }
+    if (err instanceof SyntaxError && "body" in err) {
+      return res.status(400).json({ error: "Invalid JSON payload" });
+    }
+    console.error("Unhandled API error:", err?.message || err);
+    return res.status(500).json({ error: "Internal server error" });
+  });
 
   return { app, runAutoInsight };
 }
